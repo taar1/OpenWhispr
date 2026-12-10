@@ -66,9 +66,10 @@ internal fun cleanupRequest(
     prompt: String,
     apiKey: String,
     config: CleanupProviderConfig,
+    outputLanguage: PostProcessor.OutputLanguage? = null,
 ): Request {
     require(apiKey.isNotBlank()) { "Cleanup API key is required" }
-    val messages = PostProcessor.cleanupMessages(text, prompt)
+    val messages = PostProcessor.cleanupMessages(text, prompt, outputLanguage)
     val bodyJson = JSONObject().apply {
         put("model", config.requestModel())
         put("messages", messages)
