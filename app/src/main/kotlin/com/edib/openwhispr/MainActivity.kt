@@ -1151,7 +1151,8 @@ class MainActivity : AppCompatActivity() {
     /** Searchable checklist; selected languages stay on top. Save with no
      * selection (or the Auto button) returns to auto-detect. */
     private fun promptTranscriptionLanguages() {
-        val working = TranscriptionLanguages.saved(prefs()).toMutableSet()
+        // Only German and English are offered; previously saved hidden languages are dropped on save.
+        val working = TranscriptionLanguages.saved(prefs()).filter { it in TranscriptionLanguages.SELECTABLE }.toMutableSet()
         val search = EditText(this).apply {
             hint = getString(R.string.transcription_languages_search)
             inputType = InputType.TYPE_CLASS_TEXT
@@ -1161,6 +1162,7 @@ class MainActivity : AppCompatActivity() {
             list.removeAllViews()
             val q = query.trim()
             TranscriptionLanguages.ordered(working)
+                .filter { it in TranscriptionLanguages.SELECTABLE }
                 .filter { q.isEmpty() || TranscriptionLanguages.displayName(it).contains(q, ignoreCase = true) || it.contains(q, ignoreCase = true) }
                 .forEach { code ->
                     list.addView(CheckBox(this).apply {

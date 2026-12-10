@@ -17,6 +17,9 @@ object TranscriptionLanguages {
         "ba", "jw", "su", "yue",
     )
 
+    /** Languages offered in the settings picker; all others stay supported internally but are hidden. */
+    val SELECTABLE: List<String> = listOf("de", "en")
+
     fun displayName(code: String, locale: Locale = Locale.getDefault()): String =
         Locale.forLanguageTag(code).getDisplayLanguage(locale).ifBlank { code }
 
