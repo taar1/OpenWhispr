@@ -71,4 +71,10 @@ class TranscriberClientTest {
     private fun okhttp3.MultipartBody.Part.hasDispositionName(name: String): Boolean =
         headers?.get("Content-Disposition")?.contains("name=\"$name\"") == true
 
+
+    @Test
+    fun germanAndEnglishSendNoEnglishLanguageHint() {
+        assertNull(TranscriberClient.languageHint(setOf("de", "en")))
+        assertNotNull(TranscriberClient.languageHint(setOf("de", "fr")))
+    }
 }

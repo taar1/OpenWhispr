@@ -49,6 +49,10 @@ object TranscriberClient {
      * forced; several are only described in the prompt; none means auto-detect. */
     internal fun languageHint(languages: Set<String>): String? {
         if (languages.size < 2) return null
+        // Whisper treats the prompt as text that was already spoken, so an English
+        // sentence biases it towards English. German + English needs no hint:
+        // auto-detect handles those two, without that bias.
+        if (languages.all { it in TranscriptionLanguages.SELECTABLE }) return null
         val names = TranscriptionLanguages.ordered(languages)
             .filter { it in languages }
             .map { TranscriptionLanguages.displayName(it, java.util.Locale.ENGLISH) }
