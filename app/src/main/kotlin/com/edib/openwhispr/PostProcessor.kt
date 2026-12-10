@@ -142,6 +142,20 @@ Output hygiene:
         }
     }
 
+    /** The language most of a text is in (simple majority of function words,
+     * at least 3 hits), or null. Looser than [dominantLanguage]: used to pin
+     * the output language of a whole dictation, so that a long German text
+     * whose tail was transcribed as English is still returned in German. */
+    fun majorityLanguage(text: String): OutputLanguage? {
+        val (de, en) = functionWordCounts(text)
+        return when {
+            de + en < 3 -> null
+            de > en -> OutputLanguage.GERMAN
+            en > de -> OutputLanguage.ENGLISH
+            else -> null
+        }
+    }
+
     /** True if [text] has sentences that are clearly German and others that
      * are clearly English (the model switching language midway). Single
      * English words inside a German sentence don't count. */

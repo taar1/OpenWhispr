@@ -1018,8 +1018,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             val sourceText = marker?.text ?: text
             val outputLanguage = marker?.language
             // The language the whole result must be in: the spoken marker, or
-            // else the language the transcript itself is in.
-            val expectedLanguage = outputLanguage ?: PostProcessor.dominantLanguage(sourceText)
+            // else the language most of the transcript is in.
+            val expectedLanguage = outputLanguage ?: PostProcessor.majorityLanguage(sourceText)
 
             fun runCleanup(language: OutputLanguage?, retried: Boolean) {
                 val prompt = PostProcessor.effectivePrompt(customInstructions, vocabulary, language)
@@ -1061,7 +1061,9 @@ class WhisperAccessibilityService : AccessibilityService() {
                     }
                 }
             }
-            runCleanup(outputLanguage, retried = false)
+            // Pin the language from the first request on: the longer a dictation,
+            // the likelier the model drifts into English midway otherwise.
+            runCleanup(expectedLanguage, retried = false)
         } else {
             handler.post {
                 injectText(text)

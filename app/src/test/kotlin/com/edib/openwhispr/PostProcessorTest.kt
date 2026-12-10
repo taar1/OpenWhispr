@@ -255,4 +255,11 @@ class PostProcessorTest {
         assertFalse(PostProcessor.languageProblem(english, PostProcessor.OutputLanguage.ENGLISH))
         assertFalse(PostProcessor.languageProblem(english, null))
     }
+    @Test
+    fun majorityLanguagePinsMostlyGermanTextWithEnglishTail() {
+        val text = "Wir treffen uns morgen und ich habe das nicht vergessen, das ist auch gut so und wir sind bereit. " +
+            "Then we can talk about the plan."
+        assertEquals(PostProcessor.OutputLanguage.GERMAN, PostProcessor.majorityLanguage(text))
+        assertNull(PostProcessor.majorityLanguage("Hallo"))
+    }
 }
