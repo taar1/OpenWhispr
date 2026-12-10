@@ -253,8 +253,9 @@ Output hygiene:
             .filter { it.isNotEmpty() }
 
     /** Backwards-compatible Groq cleanup entry point. */
-    fun process(text: String, prompt: String, apiKey: String, callback: (Result) -> Unit) =
-        process(text, prompt, apiKey, CleanupProviderConfig(), callback)
+    fun process(text: String, prompt: String, apiKey: String, callback: (Result) -> Unit) {
+        process(text, prompt, apiKey, CleanupProviderConfig(), null, callback)
+    }
 
     fun process(
         text: String,
