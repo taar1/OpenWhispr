@@ -1012,28 +1012,33 @@ class WhisperAccessibilityService : AccessibilityService() {
 
             val customInstructions = prefs().getString("custom_instructions", "") ?: ""
             val vocabulary = Dictionary.load(prefs())
-            val prompt = PostProcessor.effectivePrompt(customInstructions, vocabulary)
+            // Saying "Deutsch" or "Englisch" as the last word fixes the output
+            // language; the marker word itself is not part of the text.
+            val marker = PostProcessor.extractLanguageMarker(text)
+            val sourceText = marker?.text ?: text
+            val outputLanguage = marker?.language
+            val prompt = PostProcessor.effectivePrompt(customInstructions, vocabulary, outputLanguage)
 
-            PostProcessor.process(text, prompt, apiKey, cleanupConfig) { result ->
+            PostProcessor.process(sourceText, prompt, apiKey, cleanupConfig, outputLanguage) { result ->
                 handler.post {
                     val cleaned = result.text?.trim()
                     if (cleaned == "EMPTY") {
                         // Model correctly identified filler-only/no-speech audio;
                         // don't literally type the word "EMPTY" into the field.
                         toast(getString(R.string.no_speech_detected))
-                    } else if (!cleaned.isNullOrBlank() && PostProcessor.looksGenerated(text, cleaned)) {
+                    } else if (!cleaned.isNullOrBlank() && PostProcessor.looksGenerated(sourceText, cleaned, translationExpected = outputLanguage != null)) {
                         // [cleanup] The model wrote or rewrote content instead of
                         // cleaning (e.g. drafted the email you described). Never
                         // insert that; insert your own words instead.
                         Log.i(TAG, "Cleanup output rejected (not a cleanup of the transcript); using raw text")
-                        if (injectText(text)) showFeedback(getString(R.string.cleanup_skipped_kept_words), 3000)
+                        if (injectText(sourceText)) showFeedback(getString(R.string.cleanup_skipped_kept_words), 3000)
                     } else if (!cleaned.isNullOrBlank()) {
                         injectText(cleaned)
                     } else {
                         // [privacy] injectText only shows its feedback when it falls back
                         // to the clipboard; if the raw text was inserted, still say
                         // that cleanup failed.
-                        if (injectText(text, feedback = getString(R.string.cleanup_failed_clipboard), feedbackDurationMs = 3000)) {
+                        if (injectText(sourceText, feedback = getString(R.string.cleanup_failed_clipboard), feedbackDurationMs = 3000)) {
                             showFeedback(getString(R.string.cleanup_failed_inserted_raw), 3000)
                         }
                     }

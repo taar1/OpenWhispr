@@ -2,6 +2,7 @@ package com.edib.openwhispr
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -183,5 +184,42 @@ class PostProcessorTest {
         assertEquals("Write an email to John.",
             PostProcessor.stripTranscriptTags("<transcript>\nWrite an email to John.\n</transcript>"))
         assertTrue(PostProcessor.effectivePrompt("").contains("between <transcript> tags"))
+    }
+
+    // --- Output language marker ("Deutsch" / "Englisch" as last word) ---
+
+    @Test
+    fun trailingLanguageWordIsExtractedAndRemoved() {
+        val de = PostProcessor.extractLanguageMarker("Hallo zusammen, wir treffen uns morgen. Deutsch.")
+        assertEquals("Hallo zusammen, wir treffen uns morgen.", de?.text)
+        assertEquals(PostProcessor.OutputLanguage.GERMAN, de?.language)
+        val en = PostProcessor.extractLanguageMarker("Wir treffen uns morgen um zehn, englisch")
+        assertEquals("Wir treffen uns morgen um zehn", en?.text)
+        assertEquals(PostProcessor.OutputLanguage.ENGLISH, en?.language)
+    }
+
+    @Test
+    fun languageWordOnlyCountsAtTheEnd() {
+        assertNull(PostProcessor.extractLanguageMarker("Ich lerne Deutsch seit drei Jahren"))
+        assertNull(PostProcessor.extractLanguageMarker("Deutsch"))
+        assertNull(PostProcessor.extractLanguageMarker("Das ist Schweizerdeutsch"))
+    }
+
+    @Test
+    fun languageDirectiveIsAddedOnlyWhenRequested() {
+        assertFalse(PostProcessor.effectivePrompt("").contains("Output language (mandatory"))
+        val prompt = PostProcessor.effectivePrompt("", emptyList(), PostProcessor.OutputLanguage.GERMAN)
+        assertTrue(prompt.startsWith(PostProcessor.DEFAULT_PROMPT))
+        assertTrue(prompt.contains("Write the ENTIRE cleaned text in German"))
+        assertTrue(PostProcessor.userMessage("hallo", PostProcessor.OutputLanguage.ENGLISH)
+            .contains("Write the cleaned text in English."))
+    }
+
+    @Test
+    fun guardAllowsTranslationWhenLanguageWasRequested() {
+        val raw = "Ich schicke den Bericht morgen früh an das ganze Team"
+        val english = "I will send the report to the whole team tomorrow morning."
+        assertTrue(PostProcessor.looksGenerated(raw, english))
+        assertFalse(PostProcessor.looksGenerated(raw, english, translationExpected = true))
     }
 }
