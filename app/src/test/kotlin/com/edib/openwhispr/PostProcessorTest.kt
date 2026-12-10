@@ -222,4 +222,37 @@ class PostProcessorTest {
         assertTrue(PostProcessor.looksGenerated(raw, english))
         assertFalse(PostProcessor.looksGenerated(raw, english, translationExpected = true))
     }
+    // --- Language consistency of the cleaned output ---
+
+    @Test
+    fun detectsGermanAndEnglish() {
+        assertEquals(PostProcessor.OutputLanguage.GERMAN,
+            PostProcessor.dominantLanguage("Ich habe das nicht gewusst und wir sind morgen bei dir."))
+        assertEquals(PostProcessor.OutputLanguage.ENGLISH,
+            PostProcessor.dominantLanguage("I think that this is the best way and we can do it."))
+    }
+
+    @Test
+    fun germanTextWithAnglicismsIsNotASwitch() {
+        val text = "Wir machen heute das Meeting im Office und ich habe den Call mit dem Team nicht vergessen. " +
+            "Das Feedback ist sehr gut und wir sind mit dem Release auch zufrieden."
+        assertFalse(PostProcessor.hasLanguageSwitch(text))
+        assertFalse(PostProcessor.languageProblem(text, PostProcessor.OutputLanguage.GERMAN))
+    }
+
+    @Test
+    fun germanThenEnglishIsASwitch() {
+        val text = "Wir treffen uns morgen und ich habe das nicht vergessen. " +
+            "Then we can talk about the plan and the budget for this project."
+        assertTrue(PostProcessor.hasLanguageSwitch(text))
+        assertTrue(PostProcessor.languageProblem(text, PostProcessor.OutputLanguage.GERMAN))
+    }
+
+    @Test
+    fun wrongOverallLanguageIsAProblem() {
+        val english = "I think that this is the best way and we can do it with the team."
+        assertTrue(PostProcessor.languageProblem(english, PostProcessor.OutputLanguage.GERMAN))
+        assertFalse(PostProcessor.languageProblem(english, PostProcessor.OutputLanguage.ENGLISH))
+        assertFalse(PostProcessor.languageProblem(english, null))
+    }
 }

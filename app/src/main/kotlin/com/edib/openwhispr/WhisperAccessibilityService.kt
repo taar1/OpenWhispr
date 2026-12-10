@@ -1017,34 +1017,51 @@ class WhisperAccessibilityService : AccessibilityService() {
             val marker = PostProcessor.extractLanguageMarker(text)
             val sourceText = marker?.text ?: text
             val outputLanguage = marker?.language
-            val prompt = PostProcessor.effectivePrompt(customInstructions, vocabulary, outputLanguage)
+            // The language the whole result must be in: the spoken marker, or
+            // else the language the transcript itself is in.
+            val expectedLanguage = outputLanguage ?: PostProcessor.dominantLanguage(sourceText)
 
-            PostProcessor.process(sourceText, prompt, apiKey, cleanupConfig, outputLanguage) { result ->
-                handler.post {
-                    val cleaned = result.text?.trim()
-                    if (cleaned == "EMPTY") {
-                        // Model correctly identified filler-only/no-speech audio;
-                        // don't literally type the word "EMPTY" into the field.
-                        toast(getString(R.string.no_speech_detected))
-                    } else if (!cleaned.isNullOrBlank() && PostProcessor.looksGenerated(sourceText, cleaned, translationExpected = outputLanguage != null)) {
-                        // [cleanup] The model wrote or rewrote content instead of
-                        // cleaning (e.g. drafted the email you described). Never
-                        // insert that; insert your own words instead.
-                        Log.i(TAG, "Cleanup output rejected (not a cleanup of the transcript); using raw text")
-                        if (injectText(sourceText)) showFeedback(getString(R.string.cleanup_skipped_kept_words), 3000)
-                    } else if (!cleaned.isNullOrBlank()) {
-                        injectText(cleaned)
-                    } else {
-                        // [privacy] injectText only shows its feedback when it falls back
-                        // to the clipboard; if the raw text was inserted, still say
-                        // that cleanup failed.
-                        if (injectText(sourceText, feedback = getString(R.string.cleanup_failed_clipboard), feedbackDurationMs = 3000)) {
-                            showFeedback(getString(R.string.cleanup_failed_inserted_raw), 3000)
+            fun runCleanup(language: OutputLanguage?, retried: Boolean) {
+                val prompt = PostProcessor.effectivePrompt(customInstructions, vocabulary, language)
+                PostProcessor.process(sourceText, prompt, apiKey, cleanupConfig, language) { result ->
+                    handler.post {
+                        val cleaned = result.text?.trim()
+                        if (cleaned == "EMPTY") {
+                            // Model correctly identified filler-only/no-speech audio;
+                            // don't literally type the word "EMPTY" into the field.
+                            toast(getString(R.string.no_speech_detected))
+                        } else if (!cleaned.isNullOrBlank() && PostProcessor.languageProblem(cleaned, expectedLanguage)) {
+                            // The model switched language midway or answered in the wrong
+                            // one. Retry once with the language pinned, then fall back
+                            // to the speaker's own words.
+                            if (!retried && expectedLanguage != null) {
+                                Log.i(TAG, "Cleanup output mixed languages; retrying with ${expectedLanguage.name}")
+                                runCleanup(expectedLanguage, retried = true)
+                                return@post
+                            }
+                            Log.i(TAG, "Cleanup output rejected (language switch); using raw text")
+                            if (injectText(sourceText)) showFeedback(getString(R.string.cleanup_skipped_kept_words), 3000)
+                        } else if (!cleaned.isNullOrBlank() && PostProcessor.looksGenerated(sourceText, cleaned, translationExpected = marker != null)) {
+                            // [cleanup] The model wrote or rewrote content instead of
+                            // cleaning (e.g. drafted the email you described). Never
+                            // insert that; insert your own words instead.
+                            Log.i(TAG, "Cleanup output rejected (not a cleanup of the transcript); using raw text")
+                            if (injectText(sourceText)) showFeedback(getString(R.string.cleanup_skipped_kept_words), 3000)
+                        } else if (!cleaned.isNullOrBlank()) {
+                            injectText(cleaned)
+                        } else {
+                            // [privacy] injectText only shows its feedback when it falls back
+                            // to the clipboard; if the raw text was inserted, still say
+                            // that cleanup failed.
+                            if (injectText(sourceText, feedback = getString(R.string.cleanup_failed_clipboard), feedbackDurationMs = 3000)) {
+                                showFeedback(getString(R.string.cleanup_failed_inserted_raw), 3000)
+                            }
                         }
+                        goIdle()
                     }
-                    goIdle()
                 }
             }
+            runCleanup(outputLanguage, retried = false)
         } else {
             handler.post {
                 injectText(text)
